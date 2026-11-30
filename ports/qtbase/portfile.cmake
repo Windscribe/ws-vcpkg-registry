@@ -346,6 +346,12 @@ qt_install_submodule(PATCHES    ${${PORT}_PATCHES}
       			-DFEATURE_printsupport=OFF
       			-DFEATURE_sql=OFF
                         -DFEATURE_testlib=ON
+                        -DFEATURE_qmake=OFF
+                        -DFEATURE_androiddeployqt=OFF
+                        -DFEATURE_harmonydeployqt=OFF
+                        -DFEATURE_macdeployqt=OFF
+                        -DFEATURE_wasmdeployqt=OFF
+                        -DFEATURE_windeployqt=OFF
                         -DFEATURE_framework:BOOL=OFF
 
                         -DFEATURE_force_debug_info:BOOL=ON

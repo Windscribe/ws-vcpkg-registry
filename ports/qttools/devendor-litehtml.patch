@@ -1,8 +1,8 @@
 diff --git a/src/assistant/CMakeLists.txt b/src/assistant/CMakeLists.txt
-index eff944e..fb4e7f7 100644
+index dca9f5c..f34d161 100644
 --- a/src/assistant/CMakeLists.txt
 +++ b/src/assistant/CMakeLists.txt
-@@ -42,7 +42,7 @@ if(TARGET qlitehtml)
+@@ -45,7 +45,7 @@ if(TARGET qlitehtml)
      # but found in the system, because they are imported only to the subdirectory scope
      # where find_package was called. But that's fine, we wouldn't be able to set compiler flags
      # on them anyway.
@@ -12,14 +12,14 @@ index eff944e..fb4e7f7 100644
          qt_disable_warnings(litehtml)
      endif()
 diff --git a/src/assistant/qlitehtml/src/container_qpainter_p.h b/src/assistant/qlitehtml/src/container_qpainter_p.h
-index 4edbadc..58bdfe7 100644
+index b767a32..15b1722 100644
 --- a/src/assistant/qlitehtml/src/container_qpainter_p.h
 +++ b/src/assistant/qlitehtml/src/container_qpainter_p.h
-@@ -14,7 +14,6 @@
+@@ -19,7 +19,6 @@
  #include <QString>
  #include <QVector>
  
 -#include <litehtml/types.h>
+ #include <memory>
  #include <unordered_map>
  
- QT_BEGIN_NAMESPACE

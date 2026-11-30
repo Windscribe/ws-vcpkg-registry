@@ -3,6 +3,7 @@ include("${SCRIPT_PATH}/qt_install_submodule.cmake")
 
 set(${PORT}_PATCHES
     devendor-litehtml.patch
+    linguist-cmake-tools-only.patch
   )
 
 vcpkg_check_features(OUT_FEATURE_OPTIONS FEATURE_OPTIONS
@@ -14,14 +15,11 @@ vcpkg_check_features(OUT_FEATURE_OPTIONS FEATURE_OPTIONS
     "qdoc"   CMAKE_REQUIRE_FIND_PACKAGE_Clang
     "qml"    CMAKE_REQUIRE_FIND_PACKAGE_Qt6Qml
     "qml"    CMAKE_REQUIRE_FIND_PACKAGE_Qt6Quick
-    "qml"    CMAKE_REQUIRE_FIND_PACKAGE_Qt6QuickWidgets
-    "qml"    FEATURE_distancefieldgenerator
     INVERTED_FEATURES
     "qdoc"   CMAKE_DISABLE_FIND_PACKAGE_Clang
     "qdoc"   CMAKE_DISABLE_FIND_PACKAGE_WrapLibClang
     "qml"    CMAKE_DISABLE_FIND_PACKAGE_Qt6Qml
     "qml"    CMAKE_DISABLE_FIND_PACKAGE_Qt6Quick
-    "qml"    CMAKE_DISABLE_FIND_PACKAGE_Qt6QuickWidgets
     )
 
  set(TOOL_NAMES
@@ -55,6 +53,11 @@ elseif(VCPKG_TARGET_IS_OSX)
     list(APPEND TOOL_NAMES macdeployqt)
 endif()
 
+# lupdate does not need Qt Widgets; only the GUI tools do.
+if(NOT "designer" IN_LIST FEATURES AND NOT "assistant" IN_LIST FEATURES AND NOT "qdbus" IN_LIST FEATURES)
+    list(APPEND FEATURE_OPTIONS -DCMAKE_DISABLE_FIND_PACKAGE_Qt6Widgets=ON)
+endif()
+
 set(unused "")
 if(NOT "assistant" IN_LIST FEATURES)
   list(APPEND unused QLITEHTML_USE_SYSTEM_LITEHTML CMAKE_REQUIRE_FIND_PACKAGE_litehtml)
@@ -65,6 +68,11 @@ qt_install_submodule(PATCHES    ${${PORT}_PATCHES}
                      CONFIGURE_OPTIONS
                            ${FEATURE_OPTIONS}
                            -DCMAKE_DISABLE_FIND_PACKAGE_Qt6AxContainer=ON
+                           -DFEATURE_distancefieldgenerator=OFF
+                           -DFEATURE_pixeltool=OFF
+                           -DFEATURE_qtattributionsscanner=OFF
+                           -DFEATURE_qtdiag=OFF
+                           -DFEATURE_qtplugininfo=OFF
                            -DQLITEHTML_USE_SYSTEM_LITEHTML:BOOL=ON
                            -DCMAKE_REQUIRE_FIND_PACKAGE_litehtml:BOOL=ON
                      CONFIGURE_OPTIONS_MAYBE_UNUSED

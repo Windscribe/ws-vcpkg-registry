@@ -3,7 +3,9 @@ include("${SCRIPT_PATH}/qt_install_submodule.cmake")
 
 vcpkg_buildpath_length_warning(44)
 
-set(${PORT}_PATCHES "")
+set(${PORT}_PATCHES
+    labs-folderlistmodel-only.patch
+)
 
  set(TOOL_NAMES
         qml
@@ -49,6 +51,14 @@ qt_install_submodule(PATCHES    ${${PORT}_PATCHES}
                       -DFEATURE_quickcontrols2_macos:BOOL=OFF
                       -DFEATURE_quickcontrols2_ios:BOOL=OFF
                       -DFEATURE_quickcontrols2_windows:BOOL=OFF
+                      -DFEATURE_quickcontrols2_stylekit:BOOL=OFF
+                      -DFEATURE_quick_particles:BOOL=OFF
+                      -DFEATURE_quick_vectorimage:BOOL=OFF
+                      -DFEATURE_qml_xmllistmodel:BOOL=OFF
+                      -DFEATURE_qml_designsupport:BOOL=OFF
+                      -DFEATURE_quickshapes_designhelpers:BOOL=OFF
+                      -DCMAKE_DISABLE_FIND_PACKAGE_Qt6LanguageServerPrivate:BOOL=ON
+                      -DCMAKE_DISABLE_FIND_PACKAGE_Qt6Test:BOOL=ON
                      CONFIGURE_OPTIONS_RELEASE
                      CONFIGURE_OPTIONS_DEBUG
                     )
