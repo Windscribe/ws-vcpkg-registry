@@ -18,6 +18,9 @@ if(VCPKG_TARGET_IS_WINDOWS AND VCPKG_TARGET_ARCHITECTURE MATCHES "^(x86|x64)$")
 elseif(VCPKG_TARGET_IS_WINDOWS)
     # BoringSSL's Arm assembly does not build with MSVC.
     list(APPEND OPTIONS -DOPENSSL_NO_ASM=ON)
+elseif(VCPKG_TARGET_IS_IOS)
+    # CMake makes every program an app bundle on iOS and tvOS, and BoringSSL's install rule for bssl has no bundle destination.
+    list(APPEND OPTIONS -DCMAKE_MACOSX_BUNDLE=OFF)
 endif()
 
 # Rust links these into shared libraries too (the mobile FFI library), which needs position-independent code.
