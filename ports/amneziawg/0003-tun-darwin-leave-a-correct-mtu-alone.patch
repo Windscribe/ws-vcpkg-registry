@@ -1,0 +1,26 @@
+Subject: [PATCH] tun/darwin: leave a correct MTU alone
+
+Setting an interface's MTU needs root on macOS; reading it does not. When a privileged parent opens the utun
+interface, sets its MTU and hands the descriptor to an unprivileged amneziawg-go through WG_TUN_FD,
+CreateTUNFromFile still sets the MTU and fails with EPERM, so the process exits. Skip the set when the
+interface already has the requested MTU. A different MTU is still set, and still needs the right to set it.
+
+To be proposed upstream to amneziawg-go and wireguard-go.
+---
+diff --git a/tun/tun_darwin.go b/tun/tun_darwin.go
+index 341afe3..40c6def 100644
+--- a/tun/tun_darwin.go
++++ b/tun/tun_darwin.go
+@@ -272,6 +272,12 @@ func (tun *NativeTun) setMTU(n int) error {
+ 
+ 	defer unix.Close(fd)
+ 
++	// Setting the MTU needs root, reading it does not. A process that was handed an interface descriptor
++	// (WG_TUN_FD) by a privileged parent which already set the MTU has nothing to change, and may lack the right.
++	if current, err := unix.IoctlGetIfreqMTU(fd, tun.name); err == nil && int(current.MTU) == n {
++		return nil
++	}
++
+ 	var ifr unix.IfreqMTU
+ 	copy(ifr.Name[:], tun.name)
+ 	ifr.MTU = int32(n)

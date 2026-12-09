@@ -17,15 +17,18 @@ if(VCPKG_TARGET_IS_WINDOWS)
             0002-preset-root-directory.patch
     )
 else()
-    # v3.1.20260828
+    # v3.1.20261116
     vcpkg_from_github(
         OUT_SOURCE_PATH SOURCE_PATH
         REPO amnezia-vpn/amneziawg-go
-        REF b5928efb6ca19f0153958460c3d141f04abc5c2e
-        SHA512 99cbfaa81d84aeeff658295112adfe500d00f5154a04944658754c6c83bb29896c9c0cdafc18921174fae015475005e68c2878afd78627f7885c7003b101a8fa
+        REF 08fe3d33bbb116be09a6183d02609311b8b0c9e8
+        SHA512 2ccd0b7f9be1ec502b248bcf3fa84b75ed80c0b2c8560c3b1b6a1d9911fc3da5b0b841e7cc0edbd146b2057d35ff36f36673d53b68e284069af2338c991c56ca
+        PATCHES
+            # An unprivileged process handed a utun descriptor whose MTU is already set cannot set it again (EPERM).
+            0003-tun-darwin-leave-a-correct-mtu-alone.patch
     )
     # Upstream Makefile derives this from `git describe`, which a source tarball cannot provide.
-    file(WRITE "${SOURCE_PATH}/version.go" "package main\n\nconst Version = \"v3.1.20260828\"\n")
+    file(WRITE "${SOURCE_PATH}/version.go" "package main\n\nconst Version = \"v3.1.20261116\"\n")
 endif()
 
 vcpkg_find_acquire_program(GO)

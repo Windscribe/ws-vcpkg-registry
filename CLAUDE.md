@@ -5,7 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## What This Repository Is
 
 A custom [vcpkg](https://github.com/microsoft/vcpkg) registry for Windscribe. It contains:
-- **`ports/`** — Port overrides and additions to the official vcpkg registry (16 ports)
+- **`ports/`** — Port overrides and additions to the official vcpkg registry
 - **`triplets/`** — Custom build triplets, all prefixed `ws-`, all release-only
 - **`install-vcpkg/`** — Scripts that pin, patch, and install a specific vcpkg commit
 - **`versions/`** — vcpkg versioning database (baseline + per-port version history)

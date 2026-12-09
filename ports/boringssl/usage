@@ -1,0 +1,6 @@
+boringssl is meant for boring-sys (the Rust crate), not for CMake. Point boring-sys at the installed tree:
+
+    BORING_BSSL_PATH=<installed>/<triplet>
+    BORING_BSSL_INCLUDE_PATH=<installed>/<triplet>/include
+
+It installs include/openssl like the openssl port, so it cannot share an installed tree with openssl.

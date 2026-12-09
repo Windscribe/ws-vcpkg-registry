@@ -1,0 +1,122 @@
+diff --git a/include/openssl/ssl.h b/include/openssl/ssl.h
+index 67b6537..fc841ae 100644
+--- a/include/openssl/ssl.h
++++ b/include/openssl/ssl.h
+@@ -5689,6 +5689,12 @@ OPENSSL_EXPORT void SSL_CTX_set_permute_extensions(SSL_CTX *ctx, int enabled);
+ // permute extensions. For now, this is only implemented for the ClientHello.
+ OPENSSL_EXPORT void SSL_set_permute_extensions(SSL *ssl, int enabled);
+ 
++// SSL_set_ws_super_padding configures whether the outer ClientHello sent by
++// `ssl` carries a 7000-9999 byte zero-filled extension with a random codepoint
++// from the IANA-unassigned ranges, placed right before server_name. This
++// matches SSL_OP_TLSEXT_PADDING_SUPER of the Windscribe OpenSSL patch.
++OPENSSL_EXPORT void SSL_set_ws_super_padding(SSL *ssl, int enabled);
++
+ // SSL_max_seal_overhead returns the maximum overhead, in bytes, of sealing a
+ // record with `ssl`.
+ OPENSSL_EXPORT size_t SSL_max_seal_overhead(const SSL *ssl);
+diff --git a/ssl/extensions.cc b/ssl/extensions.cc
+index 2df6fbc..8c59c86 100644
+--- a/ssl/extensions.cc
++++ b/ssl/extensions.cc
+@@ -4402,6 +4402,31 @@ static bool add_padding_extension(CBB *cbb, uint16_t ext, size_t len) {
+   return CBB_flush(cbb);
+ }
+ 
++// IANA-unassigned extension codepoint ranges, skipping GREASE values.
++// https://www.iana.org/assignments/tls-extensiontype-values
++static const struct {
++  uint16_t begin, end;
++} kWsUnassignedExtensions[] = {
++    {2571, 6681},   {6683, 10793},  {10795, 14905}, {14907, 19017},
++    {19019, 23129}, {23131, 27241}, {27243, 31353}, {31355, 35465},
++    {35467, 39577}, {39579, 43689}, {43691, 47801}, {47803, 51913},
++    {51915, 56025}, {56027, 60137}, {60139, 64249},
++};
++
++static bool add_ws_super_padding_extension(SSL_HANDSHAKE *hs, CBB *cbb) {
++  if (hs->ws_super_padding_len == 0) {
++    uint32_t r[3];
++    RAND_bytes(reinterpret_cast<uint8_t *>(r), sizeof(r));
++    const size_t n =
++        sizeof(kWsUnassignedExtensions) / sizeof(kWsUnassignedExtensions[0]);
++    const auto &range = kWsUnassignedExtensions[r[1] % n];
++    hs->ws_super_padding_len = 7000 + r[0] % 3000;
++    hs->ws_super_padding_ext = range.begin + r[2] % (range.end - range.begin);
++  }
++  return add_padding_extension(cbb, hs->ws_super_padding_ext,
++                               hs->ws_super_padding_len);
++}
++
+ static bool ssl_add_clienthello_tlsext_inner(SSL_HANDSHAKE *hs, CBB *out,
+                                              CBB *out_encoded) {
+   // When writing ClientHelloInner, we construct the real and encoded
+@@ -4541,6 +4566,12 @@ bool ssl_add_clienthello_tlsext(SSL_HANDSHAKE *hs, CBB *out, CBB *out_encoded,
+     return false;
+   }
+ 
++  // Sent right before server_name, the first entry of kExtensions.
++  if (hs->config->ws_super_padding &&
++      !add_ws_super_padding_extension(hs, &extensions)) {
++    return false;
++  }
++
+   bool last_was_empty = false;
+   for (size_t unpermuted = 0; unpermuted < kNumExtensions; unpermuted++) {
+     size_t i = hs->extension_permutation.empty()
+diff --git a/ssl/internal.h b/ssl/internal.h
+index 0872532..a99aa47 100644
+--- a/ssl/internal.h
++++ b/ssl/internal.h
+@@ -1909,6 +1909,13 @@ struct SSL_HANDSHAKE {
+   // indices.
+   Array<uint8_t> extension_permutation;
+ 
++  // ws_super_padding_ext and ws_super_padding_len are the codepoint and length
++  // of the Windscribe super padding extension, chosen once per handshake so
++  // that every serialization of ClientHelloOuter (the ECH AAD and the message
++  // actually sent) is identical. Zero means not chosen yet.
++  uint16_t ws_super_padding_ext = 0;
++  uint16_t ws_super_padding_len = 0;
++
+   // cert_compression_alg_id, for a server, contains the negotiated certificate
+   // compression algorithm for this client. It is only valid if
+   // `cert_compression_negotiated` is true.
+@@ -3581,6 +3588,10 @@ struct SSL_CONFIG {
+   // we will only send the most preferred keyshare.
+   bool disable_second_keyshare : 1;
+ 
++  // ws_super_padding is whether the outer ClientHello carries a 7000-9999
++  // byte zero-filled extension with a random unassigned codepoint (Windscribe).
++  bool ws_super_padding : 1;
++
+   // alps_use_new_codepoint if set indicates we use new ALPS extension codepoint
+   // to negotiate and convey application settings.
+   bool alps_use_new_codepoint : 1;
+diff --git a/ssl/ssl_lib.cc b/ssl/ssl_lib.cc
+index 78b8778..1ef5265 100644
+--- a/ssl/ssl_lib.cc
++++ b/ssl/ssl_lib.cc
+@@ -577,6 +577,7 @@ SSL_CONFIG::SSL_CONFIG(SSLImpl *ssl_arg)
+       quic_use_legacy_codepoint(false),
+       permute_extensions(false),
+       disable_second_keyshare(false),
++      ws_super_padding(false),
+       alps_use_new_codepoint(true),
+       server_padding_enabled(false) {
+   assert(ssl);
+@@ -3316,6 +3317,14 @@ void SSL_CTX_set_permute_extensions(SSL_CTX *ctx, int enabled) {
+   FromOpaque(ctx)->permute_extensions = !!enabled;
+ }
+ 
++void SSL_set_ws_super_padding(SSL *ssl, int enabled) {
++  auto *ssl_impl = FromOpaque(ssl);
++  if (!ssl_impl->config) {
++    return;
++  }
++  ssl_impl->config->ws_super_padding = !!enabled;
++}
++
+ void SSL_set_permute_extensions(SSL *ssl, int enabled) {
+   auto *ssl_impl = FromOpaque(ssl);
+   if (!ssl_impl->config) {
