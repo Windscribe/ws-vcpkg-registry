@@ -23,6 +23,13 @@ elseif(VCPKG_TARGET_IS_IOS)
     list(APPEND OPTIONS -DCMAKE_MACOSX_BUNDLE=OFF)
 endif()
 
+# BoringSSL builds with -Werror, which turns a newer compiler's or SDK's notices into errors (Xcode 27's libc++ on
+# iOS 13); its warnings are not ours to fix.
+if(NOT VCPKG_TARGET_IS_WINDOWS)
+    string(APPEND VCPKG_C_FLAGS " -w")
+    string(APPEND VCPKG_CXX_FLAGS " -w")
+endif()
+
 # Rust links these into shared libraries too (the mobile FFI library), which needs position-independent code.
 vcpkg_cmake_configure(
     SOURCE_PATH "${SOURCE_PATH}"

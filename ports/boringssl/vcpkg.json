@@ -1,7 +1,7 @@
 {
   "name": "boringssl",
   "version-date": "2026-10-20",
-  "port-version": 1,
+  "port-version": 2,
   "description": "BoringSSL at the commit boring-sys 5.4.0 bundles, with boring-sys's post-quantum patch and Windscribe's patches, for boring-sys's BORING_BSSL_PATH",
   "homepage": "https://boringssl.googlesource.com/boringssl",
   "license": "Apache-2.0",
