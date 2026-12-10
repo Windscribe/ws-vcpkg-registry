@@ -1,0 +1,75 @@
+From: Windscribe Client v6, step 2.B9a
+Subject: [PATCH] device: noise: reject response consumption after intermediate initiation
+
+wireguard-go 2631ce99 (Jason A. Donenfeld, 2026-10-06), which amneziawg-go v3.1.20261116 lacks, ported as it is:
+two threads that consume the same response twice, with a new initiation created between them, could both begin a
+session from the same handshake state. ConsumeMessageResponse now updates the handshake only while it still waits
+for the response to the initiation whose ephemeral key it used.
+
+For the amneziawg port and the Android engine (2.B9, 2.M1); drop once amneziawg-go has it.
+---
+diff --git a/device/noise-protocol.go b/device/noise-protocol.go
+index c49f412..86a4ae5 100644
+--- a/device/noise-protocol.go
++++ b/device/noise-protocol.go
+@@ -421,7 +421,7 @@ func (device *Device) CreateMessageResponse(peer *Peer) (*MessageResponse, error
+ 	return &msg, nil
+ }
+ 
+-func (device *Device) ConsumeMessageResponse(msg *MessageResponse) *Peer {
++func (device *Device) ConsumeMessageResponse(msg *MessageResponse) (peer *Peer) {
+ 	if msg.Type != MessageResponseType {
+ 		return nil
+ 	}
+@@ -435,8 +435,9 @@ func (device *Device) ConsumeMessageResponse(msg *MessageResponse) *Peer {
+ 	}
+ 
+ 	var (
+-		hash     [blake2s.Size]byte
+-		chainKey [blake2s.Size]byte
++		hash           [blake2s.Size]byte
++		chainKey       [blake2s.Size]byte
++		localEphemeral NoisePrivateKey
+ 	)
+ 
+ 	ok := func() bool {
+@@ -494,6 +495,10 @@ func (device *Device) ConsumeMessageResponse(msg *MessageResponse) *Peer {
+ 			return false
+ 		}
+ 		mixHash(&hash, &hash, msg.Empty[:])
++
++		// allow unlocking temporarily
++		copy(localEphemeral[:], handshake.localEphemeral[:])
++
+ 		return true
+ 	}()
+ 
+@@ -504,18 +509,22 @@ func (device *Device) ConsumeMessageResponse(msg *MessageResponse) *Peer {
+ 	// update handshake state
+ 
+ 	handshake.mutex.Lock()
+-
+-	handshake.hash = hash
+-	handshake.chainKey = chainKey
+-	handshake.remoteIndex = msg.Sender
+-	handshake.state = handshakeResponseConsumed
++	if handshake.state == handshakeInitiationCreated &&
++		handshake.localEphemeral.Equals(localEphemeral) {
++		handshake.hash = hash
++		handshake.chainKey = chainKey
++		handshake.remoteIndex = msg.Sender
++		handshake.state = handshakeResponseConsumed
++		peer = lookup.peer
++	}
+ 
+ 	handshake.mutex.Unlock()
+ 
+ 	setZero(hash[:])
+ 	setZero(chainKey[:])
++	setZero(localEphemeral[:])
+ 
+-	return lookup.peer
++	return
+ }
+ 
+ /* Derives a new keypair from the current handshake state

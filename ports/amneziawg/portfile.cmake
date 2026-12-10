@@ -26,6 +26,10 @@ else()
         PATCHES
             # An unprivileged process handed a utun descriptor whose MTU is already set cannot set it again (EPERM).
             0003-tun-darwin-leave-a-correct-mtu-alone.patch
+            # Two wireguard-go fixes of October 2026 (2631ce99, b3bc704e) that this version lacks; drop them once
+            # amneziawg-go has them.
+            0004-device-noise-reject-response-after-intermediate-initiation.patch
+            0005-device-dont-overflow-uint16-adding-header-length.patch
     )
     # Upstream Makefile derives this from `git describe`, which a source tarball cannot provide.
     file(WRITE "${SOURCE_PATH}/version.go" "package main\n\nconst Version = \"v3.1.20261116\"\n")

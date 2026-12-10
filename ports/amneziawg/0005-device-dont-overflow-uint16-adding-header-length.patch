@@ -1,0 +1,23 @@
+From: Windscribe Client v6, step 2.B9a
+Subject: [PATCH] device: don't overflow uint16 when adding the header length
+
+wireguard-go b3bc704e (Jason A. Donenfeld, 2026-10-25), which amneziawg-go v3.1.20261116 lacks, ported as it is:
+the receiver added the IPv6 header's length to the payload length in a uint16, so a payload length near 65535
+wrapped around and passed the check against the packet's size. Upstream's subject says "v4"; the line it changes is
+the IPv6 branch.
+
+For the amneziawg port and the Android engine (2.B9, 2.M1); drop once amneziawg-go has it.
+---
+diff --git a/device/receive.go b/device/receive.go
+index d1901f8..1580199 100644
+--- a/device/receive.go
++++ b/device/receive.go
+@@ -548,7 +548,7 @@ func (peer *Peer) RoutineSequentialReceiver(maxBatchSize int) {
+ 					continue
+ 				}
+ 				field := elem.packet[IPv6offsetPayloadLength : IPv6offsetPayloadLength+2]
+-				length := binary.BigEndian.Uint16(field)
++				length := uint32(binary.BigEndian.Uint16(field))
+ 				length += ipv6.HeaderLen
+ 				if int(length) > len(elem.packet) {
+ 					continue

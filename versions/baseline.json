@@ -1,6 +1,6 @@
 {
   "default": {
-    "amneziawg": { "baseline": "3.1.20261116", "port-version": 0 },
+    "amneziawg": { "baseline": "3.1.20261116", "port-version": 1 },
     "boost-context": { "baseline": "1.92.0", "port-version": 0 },
     "boost-process": { "baseline": "1.92.0", "port-version": 1 },
     "boringssl": { "baseline": "2026-10-20", "port-version": 2 },
