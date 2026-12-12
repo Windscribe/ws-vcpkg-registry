@@ -1,0 +1,28 @@
+From: Windscribe Client v6, step 3.B1
+Subject: [PATCH] tun/linux: leave a correct MTU alone
+
+Setting an interface's MTU needs CAP_NET_ADMIN on Linux; reading it does not. When a privileged parent opens the
+tun interface, sets its MTU and hands the descriptor to an unprivileged amneziawg-go through WG_TUN_FD,
+CreateTUNFromFile still sets the MTU and fails with EPERM, so the process exits. Skip the set when the interface
+already has the requested MTU, as 0003 does on macOS. A different MTU is still set, and still needs the right to
+set it.
+
+To be proposed upstream to amneziawg-go and wireguard-go.
+---
+diff --git a/tun/tun_linux.go b/tun/tun_linux.go
+index b1254fd..5b65513 100644
+--- a/tun/tun_linux.go
++++ b/tun/tun_linux.go
+@@ -234,6 +234,12 @@ func (tun *NativeTun) setMTU(n int) error {
+ 		return err
+ 	}
+ 
++	// Setting the MTU needs CAP_NET_ADMIN, reading it does not. A process that was handed an interface descriptor
++	// (WG_TUN_FD) by a privileged parent which already set the MTU has nothing to change, and may lack the right.
++	if current, err := tun.MTU(); err == nil && current == n {
++		return nil
++	}
++
+ 	// open datagram socket
+ 	fd, err := unix.Socket(
+ 		unix.AF_INET,
