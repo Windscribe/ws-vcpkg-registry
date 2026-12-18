@@ -64,6 +64,19 @@ else()
       ARCHIVE "${ARCHIVE}"
    )
 
+   if(VCPKG_TARGET_IS_LINUX)
+      # Control D's Linux binary is packed with UPX, whose stub maps memory that is writable and executable at once:
+      # under systemd's MemoryDenyWriteExecute=, which a service's children inherit, it dies before main. Unpacked
+      # here, losslessly, so ctrld runs in a sandboxed service's tree (Windscribe Client v6, step 4.B5). A binary
+      # that is not packed fails the build: the step is then to be dropped.
+      find_program(UPX NAMES upx upx-ucl REQUIRED)
+      vcpkg_execute_build_process(
+         COMMAND "${UPX}" -d -q "${SOURCE_PATH}/${CTRLD_FILE_NAME}/ctrld"
+         WORKING_DIRECTORY "${SOURCE_PATH}/${CTRLD_FILE_NAME}"
+         LOGNAME "upx-${TARGET_TRIPLET}"
+      )
+   endif()
+
    vcpkg_copy_tools(TOOL_NAMES ctrld
                     SEARCH_DIR ${SOURCE_PATH}/${CTRLD_FILE_NAME}
                     AUTO_CLEAN)

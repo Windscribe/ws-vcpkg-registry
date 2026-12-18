@@ -1,7 +1,7 @@
 {
   "name": "ctrld",
   "version": "1.5.9",
-  "port-version": 0,
+  "port-version": 1,
   "description": "A highly configurable, multi-protocol DNS forwarding proxy",
   "homepage": "https://github.com/Control-D-Inc/ctrld"
 }
