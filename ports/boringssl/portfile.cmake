@@ -16,8 +16,17 @@ if(VCPKG_TARGET_IS_WINDOWS AND VCPKG_TARGET_ARCHITECTURE MATCHES "^(x86|x64)$")
     vcpkg_find_acquire_program(NASM)
     list(APPEND OPTIONS "-DCMAKE_ASM_NASM_COMPILER=${NASM}")
 elseif(VCPKG_TARGET_IS_WINDOWS)
-    # BoringSSL's Arm assembly does not build with MSVC.
-    list(APPEND OPTIONS -DOPENSSL_NO_ASM=ON)
+    # BoringSSL's Arm assembly for Windows is in .S files, which MSVC does not assemble: Clang assembles them, and MSVC
+    # compiles the C and C++ as on the other Windows targets. Without the assembly BoringSSL does not detect the
+    # processor's AES instructions and prefers ChaCha20, which sets our TLS handshake apart from Chrome's.
+    find_program(CLANG NAMES clang PATHS "$ENV{ProgramFiles}/LLVM/bin" NO_CACHE)
+    if(NOT CLANG)
+        message(FATAL_ERROR "BoringSSL's Arm assembly for Windows needs Clang: winget install LLVM.LLVM")
+    endif()
+    list(APPEND OPTIONS
+        "-DCMAKE_ASM_COMPILER=${CLANG}"
+        "-DCMAKE_ASM_COMPILER_TARGET=aarch64-pc-windows-msvc"
+    )
 elseif(VCPKG_TARGET_IS_IOS)
     # CMake makes every program an app bundle on iOS and tvOS, and BoringSSL's install rule for bssl has no bundle destination.
     list(APPEND OPTIONS -DCMAKE_MACOSX_BUNDLE=OFF)
@@ -57,7 +66,15 @@ foreach(BUILD_TYPE IN ITEMS rel dbg)
     if(NOT LIBRARY_COUNT EQUAL 2)
         message(FATAL_ERROR "Expected libcrypto and libssl in ${BUILD_DIR}, found: ${LIBRARIES}")
     endif()
-    file(INSTALL ${LIBRARIES} DESTINATION "${LIB_DIR}")
+    foreach(LIBRARY IN LISTS LIBRARIES)
+        get_filename_component(NAME "${LIBRARY}" NAME)
+        # With Clang as its assembler CMake names a static library as GNU tools do, libcrypto.a; it is still lib.exe's
+        # archive, and the MSVC linker boring-sys gives it to looks for crypto.lib.
+        if(VCPKG_TARGET_IS_WINDOWS)
+            string(REGEX REPLACE "^lib(.*)\\.a$" "\\1.lib" NAME "${NAME}")
+        endif()
+        file(INSTALL "${LIBRARY}" DESTINATION "${LIB_DIR}" RENAME "${NAME}")
+    endforeach()
 endforeach()
 file(INSTALL "${SOURCE_PATH}/include/openssl" DESTINATION "${CURRENT_PACKAGES_DIR}/include")
 
